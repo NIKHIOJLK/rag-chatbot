@@ -10,6 +10,7 @@ load_dotenv(BACKEND_DIR / ".env")
 DATA_DIR = BACKEND_DIR / "data"
 RAW_DIR = DATA_DIR / "raw"  # downloaded HTML pages, so re-chunking never re-downloads
 INDEX_DIR = DATA_DIR / "index"  # ChromaDB files
+PDF_DIR = DATA_DIR / "pdfs"  # put your own PDFs (notes, textbooks) here, then re-run ingest + index
 
 # Embedding model (runs locally through fastembed/ONNX, no PyTorch needed).
 # bge-small reads up to 512 tokens and is noticeably better at search than all-MiniLM-L6-v2.

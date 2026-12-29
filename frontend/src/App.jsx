@@ -59,7 +59,8 @@ function App() {
               <div className="sources">
                 Sources:
                 {msg.sources.map((src) => (
-                  <a key={src.n} href={src.url} target="_blank" rel="noreferrer">[{src.n}] {src.title}</a>
+                  // PDF sources are served by the backend (/api/pdfs/...), docs sources are full URLs
+                  <a key={src.n} href={src.url.startsWith('/') ? API_URL + src.url : src.url} target="_blank" rel="noreferrer">[{src.n}] {src.title}</a>
                 ))}
               </div>
             )}

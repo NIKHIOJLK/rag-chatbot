@@ -46,3 +46,22 @@ def test_stream_is_server_sent_events(client):
     assert res.headers["content-type"].startswith("text/event-stream")
     events = [json.loads(line[6:]) for line in res.text.splitlines() if line.startswith("data: ")]
     assert events[0]["type"] == "sources" and events[-1]["type"] == "done"
+
+
+def test_pdf_citation_links_open_the_pdf(client, pdf_dir, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "PDF_DIR", pdf_dir)
+    res = client.get("/api/pdfs/os%20notes.pdf")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+
+
+def test_pdf_route_only_serves_pdfs_from_the_pdf_folder(client, pdf_dir, monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config, "PDF_DIR", pdf_dir)
+    (pdf_dir.parent / "secret.pdf").write_bytes(b"%PDF- not yours")
+    (pdf_dir / "notes.txt").write_text("not a pdf")
+    for path in ["/api/pdfs/..%2Fsecret.pdf", "/api/pdfs/..%5Csecret.pdf", "/api/pdfs/notes.txt", "/api/pdfs/missing.pdf"]:
+        assert client.get(path).status_code == 404, path

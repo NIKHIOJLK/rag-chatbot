@@ -4,14 +4,15 @@ from typing import Protocol
 
 from .retriever import Hit, Retriever
 
-REFUSAL = "I don't have enough information in the Python docs to answer that."
+# Not only Python any more: the excerpts can also come from the user's own PDFs.
+REFUSAL = "I don't have enough information in my documents to answer that."
 
-SYSTEM_PROMPT = """You answer questions about Python using ONLY the numbered documentation excerpts provided.
+SYSTEM_PROMPT = f"""You answer questions using ONLY the numbered excerpts provided (from the Python docs and the user's own PDFs).
 Rules:
-- If the excerpts don't contain the answer, reply exactly: "I don't have enough information in the Python docs to answer that."
+- If the excerpts don't contain the answer, reply exactly: "{REFUSAL}"
 - Cite the excerpts you used with their numbers in square brackets, like [1] or [2][3].
 - Be concise. Use Markdown, and put code in ```python blocks.
-- Never invent functions, parameters or behaviour that the excerpts don't show."""
+- Never invent facts, functions, parameters or behaviour that the excerpts don't show."""
 
 
 class LLM(Protocol):

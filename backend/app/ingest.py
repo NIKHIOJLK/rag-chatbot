@@ -52,6 +52,8 @@ class Section:
     heading: str
     url: str  # page URL + #anchor, so a citation opens the exact section
     blocks: list[str] = field(default_factory=list)  # paragraphs, lists, code blocks
+    page_number: int | None = None  # PDFs only: the page this section's text is on
+    key: str = ""  # unique id prefix for its chunks (defaults to url; PDFs can have 2 sections on one page)
 
 
 # ---------------------------------------------------------------- download
@@ -151,35 +153,43 @@ def _split_long(block: str, max_words: int, overlap: int = 20) -> list[str]:
 
 
 def chunk_by_sections(pages: list[tuple[str, str]], max_words: int = MAX_WORDS) -> list[dict]:
-    """v2 chunking: group a section's blocks into chunks of at most max_words.
+    """v2 chunking for the HTML docs: find each page's sections, then chunk them."""
+    sections = [s for url, html in pages for s in extract_sections(html, url)]
+    return chunk_sections(sections, max_words)
+
+
+def chunk_sections(sections: list[Section], max_words: int = MAX_WORDS) -> list[dict]:
+    """Group each section's blocks into chunks of at most max_words. Used for HTML and PDFs.
 
     Every chunk starts with "Page title > Section heading" so a chunk still makes sense on
     its own (a chunk saying "it returns a new list" is useless without knowing it's about sorted()).
     """
     chunks: list[dict] = []
-    for url, html in pages:
-        for section in extract_sections(html, url):
-            header = f"{section.page_title} > {section.heading}" if section.heading != section.page_title else section.page_title
-            budget = max_words - _words(header)
-            pieces: list[str] = []
-            current: list[str] = []
-            for block in section.blocks:
-                parts = [block] if _words(block) <= budget else _split_long(block, budget)
-                for part in parts:
-                    if current and _words(" ".join(current)) + _words(part) > budget:
-                        pieces.append("\n\n".join(current))
-                        current = []
-                    current.append(part)
-            if current:
-                pieces.append("\n\n".join(current))
-            for n, piece in enumerate(pieces):
-                chunks.append({
-                    "id": f"{section.url}::{n}",
-                    "text": f"{header}\n\n{piece}",
-                    "source": section.url,
-                    "title": section.heading,
-                    "page": section.page_title,
-                })
+    for section in sections:
+        header = f"{section.page_title} > {section.heading}" if section.heading != section.page_title else section.page_title
+        budget = max_words - _words(header)
+        pieces: list[str] = []
+        current: list[str] = []
+        for block in section.blocks:
+            parts = [block] if _words(block) <= budget else _split_long(block, budget)
+            for part in parts:
+                if current and _words(" ".join(current)) + _words(part) > budget:
+                    pieces.append("\n\n".join(current))
+                    current = []
+                current.append(part)
+        if current:
+            pieces.append("\n\n".join(current))
+        # PDF citations show the page: "Deadlocks (p. 4)"
+        title = f"{section.heading} (p. {section.page_number})" if section.page_number else section.heading
+        for n, piece in enumerate(pieces):
+            chunks.append({
+                "id": f"{section.key or section.url}::{n}",
+                "text": f"{header}\n\n{piece}",
+                "source": section.url,
+                "title": title,
+                "page": section.page_title,
+                "page_number": section.page_number,
+            })
     return chunks
 
 
@@ -206,13 +216,17 @@ def main() -> None:
     parser.add_argument("--refresh", action="store_true", help="download every page again")
     args = parser.parse_args()
 
+    from .pdf_ingest import load_pdf_chunks  # imported here: pdf_ingest imports this module
+
     download(DOC_PAGES, refresh=args.refresh)
     pages = load_pages()
     chunks = chunk_by_sections(pages)
+    print(f"\n{len(pages)} doc pages -> {len(chunks)} chunks")
+    chunks += load_pdf_chunks()  # every PDF in data/pdfs/
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     (DATA_DIR / "chunks.json").write_text(json.dumps(chunks, indent=2, ensure_ascii=False), encoding="utf-8")
     sizes = sorted(_words(c["text"]) for c in chunks)
-    print(f"\n{len(pages)} pages -> {len(chunks)} chunks (median {sizes[len(sizes) // 2]} words, max {sizes[-1]})")
+    print(f"Total: {len(chunks)} chunks (median {sizes[len(sizes) // 2]} words, max {sizes[-1]})")
     print("Saved data/chunks.json - open it to see what the model will search.")
 
 
