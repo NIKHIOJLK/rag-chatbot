@@ -1,13 +1,15 @@
 """FastAPI app. Run with:  uvicorn app.main:app --reload   (from the backend folder)"""
 import json
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from . import config
 from .config import CORS_ORIGINS, GROQ_API_KEY, GROQ_MODEL, MIN_SCORE, TOP_K
 from .rag import GroqLLM, RAGService
 
@@ -39,6 +41,16 @@ class AskRequest(BaseModel):
 @app.get("/api/health")
 def health(request: Request):
     return {"status": "ok", "chunks": len(request.app.state.rag.retriever.chunks)}
+
+
+@app.get("/api/pdfs/{name}")
+def get_pdf(name: str):
+    """Serve an indexed PDF, so a citation link like /api/pdfs/notes.pdf#page=4 opens page 4."""
+    path = config.PDF_DIR / name
+    # Only a plain file name inside data/pdfs/: anything like "../.env" gets a 404 (path traversal).
+    if Path(name).name != name or path.suffix.lower() != ".pdf" or not path.is_file():
+        raise HTTPException(status_code=404, detail="PDF not found")
+    return FileResponse(path, media_type="application/pdf")
 
 
 @app.post("/api/ask")

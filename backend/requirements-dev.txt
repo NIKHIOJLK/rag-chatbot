@@ -1,4 +1,5 @@
 # Test tools: pip install -r requirements-dev.txt
 -r requirements.txt
+fpdf2==2.9.0  # builds small PDFs for the PDF tests
 httpx2==2.16.0
 pytest==9.1.1

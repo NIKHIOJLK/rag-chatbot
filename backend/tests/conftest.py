@@ -59,3 +59,62 @@ def retriever(chunks, tmp_path):
     collection = open_collection(str(tmp_path / "index"), "test", reset=True)
     build_collection(collection, chunks, FakeEmbedder())
     return Retriever(chunks, FakeEmbedder(), collection, hybrid=True)
+
+
+# ---------------------------------------------------------------- a small PDF for the PDF tests
+
+# Each page: list of (font size, bold, text). None = an empty line (a paragraph break).
+NOTES_PAGES = [
+    [(22, True, "Operating Systems"),
+     (15, True, "Deadlocks"),
+     (11, False, "A deadlock happens when each process waits for a re-"),
+     (11, False, "source held by another process in the same set."),
+     None,
+     (11, False, "Four conditions must hold at the same time: mutual"),
+     (11, False, "exclusion, hold and wait, no preemption and circular wait.")],
+    [(11, False, "The banker's algorithm avoids deadlock by checking every"),
+     (11, False, "request against the maximum claim of each process."),
+     None,
+     (15, True, "Paging and Virtual"),
+     (15, True, "Memory Management"),
+     (11, False, "Paging splits memory into fixed-size frames, so a process"),
+     (11, False, "does not need one contiguous block of memory.")],
+    [(11, False, "A page table maps each virtual page to a physical frame."),
+     (11, False, "The TLB caches recent translations to make this fast.")],
+]
+
+
+def make_pdf(path, pages, title=None):
+    """Write a PDF with a running header and a 'Page n of N' footer on every page, like real notes."""
+    from fpdf import FPDF
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(False)
+    if title:
+        pdf.set_title(title)
+    for number, lines in enumerate(pages, start=1):
+        pdf.add_page()
+        pdf.set_font("Helvetica", size=9)
+        pdf.set_xy(10, 8)
+        pdf.cell(0, 5, "OS Notes - Unit 3")
+        pdf.set_xy(10, 20)
+        for line in lines:
+            if line is None:
+                pdf.ln(4)
+                continue
+            size, bold, text = line
+            pdf.set_font("Helvetica", "B" if bold else "", size)
+            pdf.cell(0, size * 0.45, text, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", size=9)
+        pdf.set_xy(95, 285)
+        pdf.cell(0, 5, f"Page {number} of {len(pages)}")
+    pdf.output(str(path))
+    return path
+
+
+@pytest.fixture
+def pdf_dir(tmp_path):
+    folder = tmp_path / "pdfs"
+    folder.mkdir()
+    make_pdf(folder / "os notes.pdf", NOTES_PAGES, title="Operating Systems Notes")
+    return folder

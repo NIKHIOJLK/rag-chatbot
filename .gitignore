@@ -4,3 +4,5 @@ chroma_db/
 .env
 __pycache__/
 *.pyc
+# your PDFs, downloaded pages, chunks and index stay on your machine
+backend/data/
